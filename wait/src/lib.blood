@@ -1,0 +1,15 @@
+namespace wait
+
+/// Waits `ns` on an empty poller. 0 when the time ran out, as it should; -1 on an error.
+@export("wait_ns")
+pub fn wait_ns(ns: u64) -> i32 {
+    provide { std.sys.Poll.Live } {
+        try {
+            let p = std.sys.Poll.open()?
+            let out: Vec<std.sys.PollEvent> = []
+            let n = std.sys.Poll.wait(mut p, mut out, .Some(ns))?
+            std.sys.Poll.close(mut p)?
+            n.to_i32()
+        } catch { _ => -1 }
+    }
+}

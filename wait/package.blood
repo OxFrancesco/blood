@@ -1,0 +1,6 @@
+Package {
+    name: "wait"
+    src: "src"
+    caps: [.Net, .Clock]
+    ffi: Ffi { symbols: ["wait_*"] }
+}
