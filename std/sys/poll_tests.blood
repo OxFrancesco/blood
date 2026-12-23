@@ -600,6 +600,13 @@ test "system poll delivers more than 8 simultaneous pipe events in one batch" {
     }
 }
 
+test "a queue starts at epoll_wait only where Android's app filter would kill epoll_pwait2" {
+    assert linux_first_wait_mode(true) is std.sys.LinuxWaitMode.WaitMs
+    assert linux_first_wait_mode(false) is std.sys.LinuxWaitMode.Pwait2
+    // Not Bionic: a libc without the wrapper (glibc below 2.35) still tries the call once.
+    assert !std.rt.bionic_lacks("epoll_pwait2") && !std.rt.bionic_lacks("__blood_rt_absent_symbol")
+}
+
 test "system poll supports sub-millisecond timeouts without spinning and preserves WaitMs fallback" {
     provide { std.sys.Poll.Live } {
         let p: std.sys.Poller = std.sys.Poll.open()?

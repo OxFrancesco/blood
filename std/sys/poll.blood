@@ -184,7 +184,8 @@ pub struct std.sys.EpollShape {
 
 /// How a Linux [[std.sys.Poller]] waits on non-zero finite timeouts: nanosecond `epoll_pwait2`
 /// (Linux >= 5.11), latching to `epoll_wait` (whole-millisecond ceiling) once if the kernel or
-/// seccomp reports `ENOSYS` or `EPERM`.
+/// seccomp reports `ENOSYS` or `EPERM`. Android below 15 starts at `WaitMs`: its app filter kills the
+/// process on `epoll_pwait2` instead of refusing it.
 @derive(std.Eq, Copy)
 pub enum std.sys.LinuxWaitMode {
     Pwait2,

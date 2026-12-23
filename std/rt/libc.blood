@@ -766,6 +766,16 @@ priv fn rt_dlsym_optional(handle: u64, name: str) -> u64 {
     }
 }
 
+/// Whether this process runs on Android's Bionic and that libc does not export `symbol`. Android
+/// shares the Linux OS tag; only Bionic exports `__system_property_get`. `false` on glibc, on musl
+/// and in a static binary, which finds neither symbol.
+@cold
+pub fn std.rt.bionic_lacks(symbol: str) -> bool {
+    std.os.linux()
+        && rt_dlsym_optional(LINUX_RTLD_DEFAULT, "__system_property_get") != 0u64
+        && rt_dlsym_optional(LINUX_RTLD_DEFAULT, symbol) == 0u64
+}
+
 /// Uncached `dlsym(RTLD_DEFAULT, ...)` lookup for the host allocator's optional heap-trim symbol:
 /// glibc `malloc_trim` on Linux, or `malloc_zone_pressure_relief` on Darwin (`0` when absent).
 @overflow(trap)

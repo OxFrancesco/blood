@@ -224,6 +224,14 @@ pub fn std.sys.kevent_event_of(ev: std.os.Kevent64) -> std.sys.PollEvent {
     }
 }
 
+/// How a queue waits before the kernel has answered once. Android runs apps under a seccomp filter
+/// that kills the process (`SIGSYS`) on a system call outside its list, so `epoll_pwait2` cannot be
+/// tried there and read back as `ENOSYS`. The filter allows it from Android 15 (API 35), the release
+/// whose Bionic first exports the function, so the missing export answers for the filter too.
+priv fn linux_first_wait_mode(bionic_lacks_pwait2: bool) -> std.sys.LinuxWaitMode {
+    if bionic_lacks_pwait2 { std.sys.LinuxWaitMode.WaitMs } else { std.sys.LinuxWaitMode.Pwait2 }
+}
+
 /// A fresh queue over kernel descriptor `fd`, with the `epoll` shape of the host CPU it recorded
 /// at `open`: `std.os.epoll_layout` answers it from the kernel's `machine` field.
 priv fn poller_of(fd: i32) -> std.sys.Poller {
@@ -240,7 +248,7 @@ priv fn poller_of(fd: i32) -> std.sys.Poller {
         waits: 0,
         last_timeout: std.Option.None,
         wake_cell: 0u64,
-        wait_mode: std.sys.LinuxWaitMode.Pwait2,
+        wait_mode: linux_first_wait_mode(std.rt.bionic_lacks("epoll_pwait2")),
         win_fds: std.Vec.new<std.sys.WsaPollFd>(),
         win_meta: std.Vec.new<std.sys.WinPollMeta>(),
         win_cursor: 0u64,
@@ -373,7 +381,8 @@ priv const LINUX_POLL_BATCH: u64 = 512;
 
 /// Runs one Linux epoll wait syscall: direct `epoll_wait` for infinite (`None`) and immediate
 /// (`Some(0)`) polls, and nanosecond `epoll_pwait2` for positive finite timeouts (latching `mode`
-/// to `WaitMs` on `ENOSYS` / `EPERM` so Linux < 5.11 and strict seccomp filters pay one probe).
+/// to `WaitMs` on `ENOSYS` / `EPERM` so Linux < 5.11 and seccomp filters that refuse it pay one
+/// probe; a filter that kills instead is [[linux_first_wait_mode]]'s to avoid).
 priv fn linux_wait_raw(ep: i32, mut mode: std.sys.LinuxWaitMode, mut batch: std.os.EpollEvents512, timeout_ns: std.Option<u64>) -> i32 needs { std.os.EpollSys } fails { std.sys.IoError } {
     if !std.os.linux() { fail std.sys.io_of(std.os.ENOSYS, "") }
     let use_pwait2: bool = match timeout_ns {
